@@ -1,30 +1,30 @@
 # typed: strict
 # frozen_string_literal: true
 
+require_relative '../base'
+
 module Soren
   module Types
     module Request
-      class Method
+      #: [Value = String]
+      class Method < Base
         ALLOWED_METHODS = %w[get post put patch delete].freeze
-
-        #: (untyped) -> void
-        def initialize(method)
-          @method = validate(method) #: String
-        end
-
-        #: -> String
-        def to_s
-          @method
-        end
+        METHODS_WITH_BODY = %w[post put patch].freeze
 
         #: -> String
         def to_http
-          @method.upcase
+          value.upcase
+        end
+
+        #: -> bool
+        def expects_body?
+          METHODS_WITH_BODY.include?(value)
         end
 
         private
 
-        #: (untyped) -> String
+        # @override
+        #: (untyped method) -> String
         def validate(method)
           unless method.is_a?(String) || method.is_a?(Symbol)
             raise Soren::Error::ArgumentError, 'method must be a non-empty String or Symbol'
@@ -32,7 +32,7 @@ module Soren
 
           normalized_method = method.to_s.downcase
 
-          if normalized_method.blank?
+          if normalized_method.strip.empty?
             raise Soren::Error::ArgumentError, 'method must be a non-empty String or Symbol'
           end
 

@@ -3,6 +3,7 @@
 
 module Soren
   module Error
+    # @abstract
     class Base < StandardError; end
   end
 end

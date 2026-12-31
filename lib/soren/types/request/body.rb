@@ -1,28 +1,20 @@
 # typed: strict
 # frozen_string_literal: true
 
+require_relative '../base'
+
 module Soren
   module Types
     module Request
-      class Body
-        #: (untyped) -> void
-        def initialize(body)
-          @body = validate(body) #: String?
-        end
-
+      #: [Value = String?]
+      class Body < Base
         #: -> String?
-        def to_s
-          @body
-        end
-
-        #: -> String?
-        def to_http
-          @body
-        end
+        def to_http = value
 
         private
 
-        #: (untyped) -> String?
+        # @override
+        #: (untyped body) -> String?
         def validate(body)
           return if body.nil?
 

@@ -1,72 +1,66 @@
 # typed: strict
 # frozen_string_literal: true
 
-require 'stringio'
-
 require_relative '../deadline'
 
 module Soren
   module Socket
     class Reader
-      #: (untyped, ?deadline: Deadline?) -> void
-      def initialize(source, deadline: nil)
-        @io = to_io(source) #: untyped
-        @deadline = deadline #: Deadline?
+      CHUNK_SIZE = 16_384
+
+      #: (untyped io, deadline: Deadline) -> void
+      def initialize(io, deadline:)
+        @io = io #: untyped
+        @deadline = deadline #: Deadline
+        @buffer = String.new #: String
       end
 
       #: -> String?
       def read_line
-        check_deadline_expired
-        @io.gets
+        read_line_with_terminator("\n")
       end
 
-      #: (String) -> String?
+      #: (String terminator) -> String?
       def read_line_with_terminator(terminator)
-        check_deadline_expired
-        @io.gets(terminator)
-      end
+        until @buffer.include?(terminator)
+          chunk = read_chunk
+          return if chunk.nil?
 
-      #: (Integer) -> String
-      def read_exactly(length)
-        return '' if length <= 0
-
-        check_deadline_expired
-        buffer = +''
-        while buffer.bytesize < length
-          check_deadline_expired
-          chunk = @io.read(length - buffer.bytesize)
-          raise Soren::Error::ReadError, 'unexpected EOF while reading' if chunk.nil?
-
-          buffer << chunk
+          @buffer << chunk
         end
 
-        buffer
+        line, separator, @buffer = @buffer.partition(terminator)
+        line << separator
+      end
+
+      #: (Integer length) -> String
+      def read_exactly(length)
+        while @buffer.bytesize < length
+          chunk = read_chunk
+          raise Soren::Error::ReadError, 'unexpected EOF while reading' if chunk.nil?
+
+          @buffer << chunk
+        end
+
+        @buffer.slice!(0, length).to_s
       end
 
       #: -> String
       def read_all
-        check_deadline_expired
-        @io.read.to_s
+        while (chunk = read_chunk)
+          @buffer << chunk
+        end
+
+        @buffer.slice!(0..).to_s
       end
 
       private
 
-      #: -> void
-      def check_deadline_expired
-        return if @deadline.nil?
-
-        raise Soren::Error::ReadTimeout if @deadline.expired?
-      end
-
-      #: (untyped) -> untyped
-      def to_io(source)
-        return source if source.respond_to?(:gets) && source.respond_to?(:read)
-
-        if source.is_a?(String)
-          return StringIO.new(source)
+      #: -> String?
+      def read_chunk
+        @deadline.await(@io, Soren::Error::ReadTimeout.new('read timeout')) do
+          @io.read_nonblock(CHUNK_SIZE, exception: false)
         end
-
-        raise Soren::Error::ParseError, 'source must be a readable IO object or String'
       end
     end
   end

@@ -1,25 +1,23 @@
-# typed: ignore
+# typed: strict
 # frozen_string_literal: true
 
 require 'webmock'
-require_relative 'connection'
-require_relative 'response'
+require_relative '../soren'
 
+# @requires_ancestor: Soren::Connection
 module SorenWebMockHook
+  #: (Soren::Request request) -> Soren::Response
   def send(request)
-    return super unless request.is_a?(Soren::Request)
-
-    uri = "#{instance_variable_get(:@scheme)}://#{instance_variable_get(:@host)}:" \
-          "#{instance_variable_get(:@port)}#{request.target}"
+    return super unless WebMock::HttpLibAdapters::SorenAdapter.enabled?
 
     sig = WebMock::RequestSignature.new(
-      request.method.to_s.downcase.to_sym,
-      uri,
-      body:    request.body.to_s,
+      request.method.to_s.to_sym,
+      "#{scheme}://#{host.to_http}:#{port}#{request.target}",
+      body:    request.body.to_http,
       headers: request.headers.to_h,
     )
 
-    WebMock::RequestRegistry.instance.requested_signatures.put(sig)
+    WebMock::RequestRegistry.instance.put(sig)
 
     if (webmock_response = WebMock::StubRegistry.instance.response_for_request(sig))
       webmock_response.raise_error_if_any
@@ -49,11 +47,10 @@ module SorenWebMockHook
 
   private
 
+  #: (WebMock::Response webmock_response) -> Soren::Response
   def build_soren_response(webmock_response)
     raw_headers = webmock_response.headers || {}
-    headers = raw_headers.each_with_object({}) do |(k, v), h|
-      h[k.to_s] = Array(v).map(&:to_s)
-    end
+    headers = raw_headers.to_h { |key, value| [key.to_s, Array(value).map(&:to_s)] }
 
     Soren::Response.from_parts(
       code:    webmock_response.status[0],
@@ -70,15 +67,25 @@ module WebMock
     class SorenAdapter < HttpLibAdapter
       adapter_for :soren
 
-      class << self
-        def enable!
-          return if ::Soren::Connection.ancestors.include?(SorenWebMockHook)
+      # `WebMock.enable!` skips adapters loaded after it, so this one starts in the state of the Net::HTTP one.
+      @enabled = !Net::HTTP.equal?(NetHttpAdapter::OriginalNetHTTP) #: bool
 
-          ::Soren::Connection.prepend(SorenWebMockHook)
+      class << self
+        #: -> void
+        def enable!
+          @enabled = true
         end
 
-        def disable!; end
+        #: -> void
+        def disable!
+          @enabled = false
+        end
+
+        #: -> bool
+        def enabled? = @enabled
       end
     end
   end
 end
+
+Soren::Connection.prepend(SorenWebMockHook)

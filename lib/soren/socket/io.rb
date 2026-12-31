@@ -1,62 +1,56 @@
 # typed: strict
 # frozen_string_literal: true
 
-require 'io/wait'
+require 'openssl'
 
 require_relative '../deadline'
 require_relative '../parsers/response'
+require_relative 'reader'
 
 module Soren
   module Socket
     class IO
-      #: ((TCPSocket | OpenSSL::SSL::SSLSocket), Soren::Request, Soren::Options, host: Soren::Types::Connection::Host) -> void
+      #: ((TCPSocket | OpenSSL::SSL::SSLSocket) socket, Soren::Request request, Soren::Options options, host: String) -> void
       def initialize(socket, request, options, host:)
         @socket = socket #: (TCPSocket | OpenSSL::SSL::SSLSocket)
         @request = request #: Soren::Request
         @options = options #: Soren::Options
-        @host = host #: Soren::Types::Connection::Host
+        @host = host #: String
       end
 
-      #: -> Integer
+      #: -> void
       def write_request
-        data = @request.to_http(host: @host.to_s)
+        data = @request.to_http(host: @host)
+        deadline = Deadline.start(@options.write_timeout)
         total_written = 0
 
-        deadline = Deadline.start(@options.write_timeout.to_f)
-
         while total_written < data.bytesize
-          raise Soren::Error::WriteTimeout if deadline&.expired?
-
-          begin
-            written = @socket.write_nonblock(data.byteslice(total_written..))
-            total_written += written
-          rescue StandardError => e
-            handle_write_error(e, deadline)
+          total_written += deadline.await(@socket, Soren::Error::WriteTimeout.new('write timeout')) do
+            @socket.write_nonblock(data.byteslice(total_written..), exception: false)
           end
         end
-
-        total_written
+      rescue Errno::EPIPE, Errno::ECONNRESET
+        # A server may answer a large request and close before it has read all of it, so its answer is still worth reading.
+        nil
+      rescue Errno::ETIMEDOUT => e
+        raise Soren::Error::WriteTimeout, "write timeout: #{e.message}"
+      rescue OpenSSL::SSL::SSLError, SystemCallError, IOError => e
+        raise Soren::Error::ConnectionError, "write error: #{e.message}"
       end
 
-      #: -> Hash[Symbol, untyped]
+      #: -> Soren::Response
       def read_response
-        deadline = Deadline.start(@options.read_timeout.to_f)
-        Soren::Parsers::Response.new(@socket, deadline: deadline).parse
-      end
+        reader = Reader.new(@socket, deadline: Deadline.start(@options.read_timeout))
+        Soren::Parsers::Response.new(reader).parse
+      rescue Errno::ETIMEDOUT => e
+        raise Soren::Error::ReadTimeout, "read timeout: #{e.message}"
+      rescue OpenSSL::SSL::SSLError => e
+        # After the handshake, only an alert from the server is about TLS, such as a missing client certificate.
+        raise Soren::Error::SSLError, "SSL error: #{e.message}" if e.message.include?('alert')
 
-      private
-
-      #: (StandardError, Deadline?) -> void
-      def handle_write_error(error, deadline)
-        return if error.class.to_s != 'IO::WaitWritable'
-
-        writable = wait_writable(deadline&.remaining)
-        raise Soren::Error::WriteTimeout unless writable
-      end
-
-      #: (Float?) -> bool
-      def wait_writable(timeout)
-        @socket.to_io.wait_writable(timeout)
+        raise Soren::Error::ReadError, "read error: #{e.message}"
+      rescue SystemCallError, IOError => e
+        raise Soren::Error::ReadError, "read error: #{e.message}"
       end
     end
   end

@@ -10,15 +10,13 @@ require_relative 'types/response/body'
 module Soren
   class Response
 
-    #: (Hash[Symbol, untyped]) -> void
-    def initialize(parsed_response)
-      parsed_status_line = parsed_response[:status_line]
-      @version = parsed_status_line[:version] #: Soren::Types::Response::Version
-      @code = parsed_status_line[:code] #: Soren::Types::Response::Code
-      @message = parsed_status_line[:message] #: Soren::Types::Response::Message
-
-      @headers = parsed_response[:headers] #: Soren::Types::Response::Headers
-      @body = parsed_response[:body] #: Soren::Types::Response::Body
+    #: (version: Types::Response::Version, code: Types::Response::Code, message: Types::Response::Message, headers: Types::Response::Headers, body: Types::Response::Body) -> void
+    def initialize(version:, code:, message:, headers:, body:)
+      @version = version
+      @code = code
+      @message = message
+      @headers = headers
+      @body = body
     end
 
     #: -> Integer
@@ -49,15 +47,13 @@ module Soren
     class << self
       #: (code: Integer, message: String, version: String, headers: Hash[String, Array[String]], body: String) -> Soren::Response
       def from_parts(code:, message:, version:, headers:, body:)
-        new({
-              status_line: {
-                version: Types::Response::Version.new("HTTP/#{version}"),
-                code:    Types::Response::Code.new(code),
-                message: Types::Response::Message.new(message),
-              },
-              headers:     Types::Response::Headers.new(headers),
-              body:        Types::Response::Body.new(body),
-            })
+        new(
+          version: Types::Response::Version.new("HTTP/#{version}"),
+          code:    Types::Response::Code.new(code),
+          message: Types::Response::Message.new(message),
+          headers: Types::Response::Headers.new(headers),
+          body:    Types::Response::Body.new(body),
+        )
       end
     end
   end

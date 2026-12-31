@@ -1,30 +1,29 @@
 # typed: strict
 # frozen_string_literal: true
 
+require_relative '../base'
+
 module Soren
   module Types
     module Connection
-      class Scheme
-        #: (untyped) -> void
-        def initialize(scheme)
-          @scheme = validate(scheme) #: String
-        end
-
-        #: -> String
-        def to_s
-          @scheme
-        end
-
+      #: [Value = String]
+      class Scheme < Base
         #: -> bool
         def https?
-          @scheme == 'https'
+          value == 'https'
+        end
+
+        #: -> Integer
+        def default_port
+          https? ? 443 : 80
         end
 
         private
 
-        #: (untyped) -> String
+        # @override
+        #: (untyped scheme) -> String
         def validate(scheme)
-          unless scheme.is_a?(String) && !scheme.blank?
+          unless scheme.is_a?(String) && !scheme.strip.empty?
             raise Soren::Error::ArgumentError, 'scheme must be a non-empty String'
           end
 

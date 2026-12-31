@@ -1,8 +1,6 @@
 # typed: strict
 # frozen_string_literal: true
 
-require 'stringio'
-
 require_relative 'response/status_line'
 require_relative 'response/headers'
 require_relative 'response/body'
@@ -11,73 +9,58 @@ require_relative '../types/response/message'
 require_relative '../types/response/headers'
 require_relative '../types/response/body'
 require_relative '../types/response/code'
+require_relative '../response'
 require_relative '../socket/reader'
-require_relative '../deadline'
 
 module Soren
   module Parsers
     class Response
-      #: (untyped, ?deadline: Deadline?) -> void
-      def initialize(source, deadline: nil)
-        @source = source #: untyped
-        @deadline = deadline #: Deadline?
+      #: (Soren::Socket::Reader reader) -> void
+      def initialize(reader)
+        @reader = reader #: Soren::Socket::Reader
       end
 
-      #: -> Hash[Symbol, untyped]
+      #: -> Soren::Response
       def parse
-        reader = Soren::Socket::Reader.new(@source, deadline: @deadline)
-
         loop do
-          status_line = reader.read_line
-          if status_line.blank?
-            raise Soren::Error::ParseError, 'raw_response must be a non-empty String'
-          end
+          status_line = StatusLine.new(read_line.strip).parse
+          header_lines = read_header_lines
 
-          header_lines = read_header_lines(reader)
-          parsed_status_line = Soren::Parsers::Response::StatusLine.new(status_line.strip).parse
+          code = Soren::Types::Response::Code.new(status_line[:code])
+          next if code.skip_parsing?
 
-          code_object = Soren::Types::Response::Code.new(parsed_status_line[:code])
-          next if code_object.skip_parsing?
+          headers = Soren::Types::Response::Headers.new(Headers.new(header_lines).parse)
+          body = Body.new(reader: @reader, headers: headers, code: code).parse
 
-          version_object = Soren::Types::Response::Version.new(parsed_status_line[:version])
-          message_object = Soren::Types::Response::Message.new(parsed_status_line[:message])
-
-          parsed_headers = Soren::Parsers::Response::Headers.new(header_lines).parse
-          headers_object = Soren::Types::Response::Headers.new(parsed_headers)
-
-          parsed_body = Soren::Parsers::Response::Body.new(
-            reader:  reader,
-            headers: headers_object,
-            code:    code_object,
-          ).parse
-          body_object = Soren::Types::Response::Body.new(parsed_body)
-
-          return {
-            status_line: {
-              version: version_object,
-              code:    code_object,
-              message: message_object,
-            },
-            headers:     headers_object,
-            body:        body_object,
-          }
+          return Soren::Response.new(
+            version: Soren::Types::Response::Version.new(status_line[:version]),
+            code:    code,
+            message: Soren::Types::Response::Message.new(status_line[:message]),
+            headers: headers,
+            body:    Soren::Types::Response::Body.new(body),
+          )
         end
       end
 
       private
 
-      #: (Soren::Socket::Reader) -> Array[String]
-      def read_header_lines(reader)
-        header_lines = [] #: Array[String]
-
-        loop do
-          line = reader.read_line
-          break if line.blank?
-
-          header_lines << line.strip
+      #: -> Array[String]
+      def read_header_lines
+        text = String.new
+        until (line = read_line).strip.empty?
+          text << line
         end
 
-        header_lines
+        # A line that starts with a space or a tab continues the header above it.
+        text.gsub(/\r?\n[ \t]+/, ' ').lines.map(&:strip)
+      end
+
+      #: -> String
+      def read_line
+        line = @reader.read_line
+        raise Soren::Error::ReadError, 'unexpected EOF while reading' if line.nil?
+
+        line
       end
     end
   end

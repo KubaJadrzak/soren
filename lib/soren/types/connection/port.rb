@@ -1,28 +1,20 @@
 # typed: strict
 # frozen_string_literal: true
 
+require_relative '../base'
+
 module Soren
   module Types
     module Connection
-      class Port
-        #: (untyped) -> void
-        def initialize(port)
-          @port = validate(port) #: Integer
-        end
-
-        #: -> String
-        def to_s
-          @port.to_s
-        end
-
+      #: [Value = Integer]
+      class Port < Base
         #: -> Integer
-        def to_i
-          @port
-        end
+        def to_i = value
 
         private
 
-        #: (untyped) -> Integer
+        # @override
+        #: (untyped port) -> Integer
         def validate(port)
           if port.is_a?(String)
             begin

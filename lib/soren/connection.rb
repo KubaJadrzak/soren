@@ -3,8 +3,6 @@
 
 require 'socket'
 require 'openssl'
-require 'timeout'
-require 'io/wait'
 
 require_relative 'types/connection/host'
 require_relative 'types/connection/port'
@@ -17,7 +15,8 @@ require_relative 'socket/io'
 
 module Soren
   class Connection
-    attr_reader :options #: Soren::Options?
+    #: Soren::Options
+    attr_reader :options
 
     #: (?host: untyped, ?port: untyped, ?scheme: untyped, ?uri: untyped, ?options: untyped) -> void
     def initialize(host: nil, port: nil, scheme: nil, uri: nil, options: {})
@@ -31,74 +30,72 @@ module Soren
 
     #: -> (TCPSocket | OpenSSL::SSL::SSLSocket)
     def open_socket
-      deadline = Deadline.start(@options.connect_timeout.to_f)
-      tcp = open_tcp_socket(deadline&.remaining)
+      deadline = Deadline.start(@options.connect_timeout)
+      tcp = TCPSocket.new(
+        @host.to_s,
+        @port.to_i,
+        resolv_timeout:  deadline.remaining,
+        connect_timeout: deadline.remaining,
+      )
 
-      return tcp unless @scheme.https?
-
-      ctx = OpenSSL::SSL::SSLContext.new
-      ssl = OpenSSL::SSL::SSLSocket.new(tcp, ctx)
-      ssl.hostname = @host.to_s
-      ssl_connect_with_timeout(ssl, deadline)
-      ssl
-    rescue Soren::Error::TimeoutError => e
-      tcp&.close
-      raise e
-    rescue Timeout::Error, Errno::ETIMEDOUT => e
-      tcp&.close
+      @scheme.https? ? open_ssl_socket(tcp, deadline) : tcp
+    rescue IO::TimeoutError, Errno::ETIMEDOUT => e
       raise Soren::Error::TimeoutError, "connection timeout: #{e.message}"
     rescue OpenSSL::SSL::SSLError => e
-      tcp&.close
       raise Soren::Error::SSLError, "SSL error: #{e.message}"
     rescue ::SocketError => e
-      tcp&.close
       raise Soren::Error::DNSFailure, "DNS lookup failed: #{e.message}"
     rescue Errno::ECONNREFUSED => e
-      tcp&.close
       raise Soren::Error::ConnectionRefused, "connection refused: #{e.message}"
     rescue SystemCallError, IOError => e
-      tcp&.close
       raise Soren::Error::ConnectionError, "connection error: #{e.message}"
     end
 
-    #: (Soren::Request) -> Soren::Response
+    #: (Soren::Request request) -> Soren::Response
     def send(request)
       socket = open_socket
-      io = Soren::Socket::IO.new(socket, request, @options, host: @host)
+      io = Soren::Socket::IO.new(socket, request, @options, host: host_header)
       io.write_request
-      parsed_response = io.read_response
-      Soren::Response.new(parsed_response)
-    rescue Timeout::Error, Errno::ETIMEDOUT => e
-      raise Soren::Error::TimeoutError, "connection timeout: #{e.message}"
-    rescue SystemCallError, IOError => e
-      raise Soren::Error::ReadError, "read error: #{e.message}"
+      io.read_response
     ensure
       socket&.close
     end
 
     private
 
-    #: (Float?) -> TCPSocket
-    def open_tcp_socket(timeout)
-      ::Socket.tcp(@host.to_s, @port.to_i, connect_timeout: timeout)
+    #: Soren::Types::Connection::Host
+    attr_reader :host
+
+    #: Soren::Types::Connection::Port
+    attr_reader :port
+
+    #: Soren::Types::Connection::Scheme
+    attr_reader :scheme
+
+    #: (TCPSocket tcp, Soren::Deadline deadline) -> OpenSSL::SSL::SSLSocket
+    def open_ssl_socket(tcp, deadline)
+      context = OpenSSL::SSL::SSLContext.new
+      # OpenSSL only checks names during the handshake; post_connection_check covers IP addresses.
+      context.set_params(verify_hostname: !@host.ip_address?)
+
+      ssl = OpenSSL::SSL::SSLSocket.new(tcp, context)
+      ssl.sync_close = true
+      ssl.hostname = @host.to_s unless @host.ip_address?
+      deadline.await(ssl, Soren::Error::TimeoutError.new('SSL connect timeout')) do
+        ssl.connect_nonblock(exception: false)
+      end
+      ssl.post_connection_check(@host.to_s)
+      verified = true
+      ssl
+    ensure
+      tcp.close unless verified
     end
 
-    #: (OpenSSL::SSL::SSLSocket, Soren::Deadline?) -> void
-    def ssl_connect_with_timeout(ssl, deadline)
-      loop do
-        raise Soren::Error::TimeoutError, 'SSL connect timeout' if deadline&.expired?
+    #: -> String
+    def host_header
+      return @host.to_http if @port.to_i == @scheme.default_port
 
-        begin
-          ssl.connect_nonblock
-          return
-        rescue IO::WaitReadable
-          readable = ssl.to_io.wait_readable(deadline&.remaining)
-          raise Soren::Error::TimeoutError, 'SSL connect timeout' unless readable
-        rescue IO::WaitWritable
-          writable = ssl.to_io.wait_writable(deadline&.remaining)
-          raise Soren::Error::TimeoutError, 'SSL connect timeout' unless writable
-        end
-      end
+      "#{@host.to_http}:#{@port}"
     end
 
     #: (host: untyped, port: untyped, scheme: untyped, uri: untyped) -> [untyped, untyped, untyped]
@@ -116,5 +113,4 @@ module Soren
       end
     end
   end
-
 end

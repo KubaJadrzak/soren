@@ -1,23 +1,17 @@
 # typed: strict
 # frozen_string_literal: true
 
+require_relative '../base'
+
 module Soren
   module Types
     module Response
-      class Message
-        #: (untyped) -> void
-        def initialize(message)
-          @message = validate(message) #: String
-        end
-
-        #: -> String
-        def to_s
-          @message
-        end
-
+      #: [Value = String]
+      class Message < Base
         private
 
-        #: (untyped) -> String
+        # @override
+        #: (untyped message) -> String
         def validate(message)
           unless message.is_a?(String)
             raise Soren::Error::ParseError, 'message must be a String'

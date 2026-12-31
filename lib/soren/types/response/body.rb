@@ -1,23 +1,17 @@
 # typed: strict
 # frozen_string_literal: true
 
+require_relative '../base'
+
 module Soren
   module Types
     module Response
-      class Body
-        #: (untyped) -> void
-        def initialize(body)
-          @body = validate(body) #: String
-        end
-
-        #: -> String
-        def to_s
-          @body
-        end
-
+      #: [Value = String]
+      class Body < Base
         private
 
-        #: (untyped) -> String
+        # @override
+        #: (untyped body) -> String
         def validate(body)
           unless body.is_a?(String)
             raise Soren::Error::ParseError, 'body must be a String'
