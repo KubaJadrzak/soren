@@ -30,8 +30,8 @@ module Soren
         # @override
         #: (untyped host) -> String
         def validate(host)
-          unless host.is_a?(String) && !host.strip.empty?
-            raise Soren::Error::ArgumentError, 'host must be a non-empty String'
+          unless host.is_a?(String) && host.valid_encoding? && !host.strip.empty?
+            raise Soren::Error::ArgumentError, 'host must be a valid, non-empty String'
           end
 
           unless host.match?(/\A[a-z0-9_\-.]+\z/i) || host.match?(Resolv::IPv6::Regex)

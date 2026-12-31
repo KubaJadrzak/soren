@@ -21,6 +21,13 @@ module Soren
 
           assert_equal 'version must match HTTP/<major>.<minor>', error.message
         end
+
+        #: -> void
+        def test_rejects_text_before_http_version
+          error = assert_raises(Soren::Error::ParseError) { Version.new('xHTTP/1.1') }
+
+          assert_equal 'version must match HTTP/<major>.<minor>', error.message
+        end
       end
     end
   end

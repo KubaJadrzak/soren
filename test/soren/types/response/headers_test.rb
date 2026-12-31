@@ -23,6 +23,13 @@ module Soren
         end
 
         #: -> void
+        def test_get_all_ignores_the_case_of_the_key
+          headers = Headers.new({ 'content-type' => ['text/plain'] })
+
+          assert_equal ['text/plain'], headers.get_all('Content-Type')
+        end
+
+        #: -> void
         def test_get_all_returns_empty_array_for_missing_key
           headers = Headers.new({ 'content-type' => ['application/json'] })
 
@@ -53,10 +60,58 @@ module Soren
         end
 
         #: -> void
+        def test_content_length_accepts_repeated_equal_values
+          headers = Headers.new({ 'content-length' => ['42', '42, 42'] })
+
+          assert_equal 42, headers.content_length
+        end
+
+        #: -> void
+        def test_content_length_rejects_different_values
+          headers = Headers.new({ 'content-length' => %w[2 5] })
+
+          error = assert_raises(Soren::Error::ParseError) { headers.content_length }
+
+          assert_equal 'invalid Content-Length', error.message
+        end
+
+        #: -> void
+        def test_content_length_rejects_empty_value
+          headers = Headers.new({ 'content-length' => [''] })
+
+          error = assert_raises(Soren::Error::ParseError) { headers.content_length }
+
+          assert_equal 'invalid Content-Length', error.message
+        end
+
+        #: -> void
+        def test_content_length_rejects_a_sign
+          headers = Headers.new({ 'content-length' => ['+5'] })
+
+          error = assert_raises(Soren::Error::ParseError) { headers.content_length }
+
+          assert_equal 'invalid Content-Length', error.message
+        end
+
+        #: -> void
         def test_chunked_is_true_when_transfer_encoding_contains_chunked
           headers = Headers.new({ 'transfer-encoding' => ['gzip, chunked'] })
 
           assert_equal true, headers.chunked?
+        end
+
+        #: -> void
+        def test_chunked_is_true_when_second_transfer_encoding_header_is_chunked
+          headers = Headers.new({ 'transfer-encoding' => %w[gzip chunked] })
+
+          assert_equal true, headers.chunked?
+        end
+
+        #: -> void
+        def test_merges_keys_that_differ_in_case
+          headers = Headers.new({ 'Set-Cookie' => ['a=1'], 'set-cookie' => ['b=2'] })
+
+          assert_equal({ 'set-cookie' => ['a=1', 'b=2'] }, headers.to_h)
         end
 
         #: -> void
@@ -71,6 +126,13 @@ module Soren
           headers = Headers.new({ 'Content-Encoding' => ['gzip, deflate', 'identity'] })
 
           assert_equal %w[gzip deflate], headers.content_encodings
+        end
+
+        #: -> void
+        def test_content_encodings_skips_empty_values
+          headers = Headers.new({ 'content-encoding' => ['gzip, ', ''] })
+
+          assert_equal ['gzip'], headers.content_encodings
         end
 
         #: -> void

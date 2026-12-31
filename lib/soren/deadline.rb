@@ -3,6 +3,9 @@
 
 module Soren
   class Deadline
+    # The system refuses to wait for a very long time, such as Float::INFINITY.
+    LONGEST_WAIT = 3600.0
+
     class << self
       #: (Float timeout) -> Soren::Deadline
       def start(timeout)
@@ -17,8 +20,7 @@ module Soren
 
     #: -> Float
     def remaining
-      time = @deadline_at - Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      time > 0 ? time : 0.0
+      (@deadline_at - Process.clock_gettime(Process::CLOCK_MONOTONIC)).clamp(0.0, LONGEST_WAIT)
     end
 
     #: -> bool

@@ -59,7 +59,7 @@ module Soren
     def test_body_defaults_to_nil
       request = Request.new(method: 'get', target: '/users')
 
-      assert_nil request.body.to_s
+      assert_nil request.body.to_http
     end
 
     #: -> void
@@ -75,7 +75,7 @@ module Soren
     def test_to_http_without_headers_or_body
       request = Request.new(method: 'get', target: '/users?page=1')
 
-      assert_equal "GET /users?page=1 HTTP/1.1\r\nHost: example.com\r\n\r\n", request.to_http(host: 'example.com')
+      assert_equal "GET /users?page=1 HTTP/1.1\r\nHost: example.com\r\nUser-Agent: soren/#{Soren::VERSION}\r\nConnection: close\r\n\r\n", request.to_http(host: 'example.com')
     end
 
     #: -> void
@@ -92,10 +92,12 @@ module Soren
 
       expected_http = [
         'POST /users HTTP/1.1',
+        'Host: example.com',
+        "User-Agent: soren/#{Soren::VERSION}",
+        'Connection: close',
+        'Content-Length: 16',
         'Content-Type: application/json',
         'Accept: application/json',
-        'Content-Length: 16',
-        'Host: example.com',
         '',
         '{"name":"Alice"}',
       ].join("\r\n")
@@ -104,17 +106,47 @@ module Soren
     end
 
     #: -> void
+    def test_to_http_joins_headers_and_body_with_different_encodings
+      request = Request.new(
+        method:  :post,
+        target:  '/users',
+        headers: { 'X-Name' => 'Zoë'.encode('ISO-8859-1') },
+        body:    'Zoë',
+      )
+
+      expected_http = [
+        'POST /users HTTP/1.1',
+        'Host: example.com',
+        "User-Agent: soren/#{Soren::VERSION}",
+        'Connection: close',
+        'Content-Length: 4',
+        "X-Name: Zo\xEB",
+        '',
+        "Zo\xC3\xAB",
+      ].join("\r\n")
+
+      assert_equal expected_http.b, request.to_http(host: 'example.com')
+    end
+
+    #: -> void
     def test_to_http_sends_zero_content_length_for_post_without_body
       request = Request.new(method: 'post', target: '/users')
 
-      assert_equal "POST /users HTTP/1.1\r\nContent-Length: 0\r\nHost: example.com\r\n\r\n", request.to_http(host: 'example.com')
+      assert_includes request.to_http(host: 'example.com'), "Content-Length: 0\r\n"
     end
 
     #: -> void
     def test_to_http_sends_no_content_length_for_delete_without_body
       request = Request.new(method: 'delete', target: '/users/1')
 
-      assert_equal "DELETE /users/1 HTTP/1.1\r\nHost: example.com\r\n\r\n", request.to_http(host: 'example.com')
+      refute_includes request.to_http(host: 'example.com'), 'Content-Length'
+    end
+
+    #: -> void
+    def test_to_http_sends_zero_content_length_for_delete_with_empty_body
+      request = Request.new(method: 'delete', target: '/users/1', body: '')
+
+      assert_includes request.to_http(host: 'example.com'), "Content-Length: 0\r\n"
     end
 
     #: -> void
@@ -140,6 +172,8 @@ module Soren
 
       expected_http = [
         'GET /users HTTP/1.1',
+        "User-Agent: soren/#{Soren::VERSION}",
+        'Connection: close',
         'Host: api.example.com',
         '',
         '',

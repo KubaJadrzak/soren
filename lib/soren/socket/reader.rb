@@ -1,19 +1,16 @@
 # typed: strict
 # frozen_string_literal: true
 
-require 'stringio'
-
 require_relative '../deadline'
-require_relative '../defaults/options'
 
 module Soren
   module Socket
     class Reader
       CHUNK_SIZE = 16_384
 
-      #: (untyped source, ?deadline: Deadline) -> void
-      def initialize(source, deadline: Deadline.start(Soren::Defaults::Options::READ_TIMEOUT))
-        @io = to_io(source) #: untyped
+      #: (untyped io, deadline: Deadline) -> void
+      def initialize(io, deadline:)
+        @io = io #: untyped
         @deadline = deadline #: Deadline
         @buffer = String.new #: String
       end
@@ -26,35 +23,31 @@ module Soren
       #: (String terminator) -> String?
       def read_line_with_terminator(terminator)
         until @buffer.include?(terminator)
-          chunk = read_chunk(CHUNK_SIZE)
-          break if chunk.nil?
+          chunk = read_chunk
+          return if chunk.nil?
 
           @buffer << chunk
         end
 
         line, separator, @buffer = @buffer.partition(terminator)
         line << separator
-        line unless line.empty?
       end
 
       #: (Integer length) -> String
       def read_exactly(length)
-        data = +''
-
-        while data.bytesize < length
-          missing = length - data.bytesize
-          chunk = @buffer.empty? ? read_chunk(missing) : @buffer.slice!(0, missing)
+        while @buffer.bytesize < length
+          chunk = read_chunk
           raise Soren::Error::ReadError, 'unexpected EOF while reading' if chunk.nil?
 
-          data << chunk
+          @buffer << chunk
         end
 
-        data
+        @buffer.slice!(0, length).to_s
       end
 
       #: -> String
       def read_all
-        while (chunk = read_chunk(CHUNK_SIZE))
+        while (chunk = read_chunk)
           @buffer << chunk
         end
 
@@ -63,22 +56,11 @@ module Soren
 
       private
 
-      #: (Integer limit) -> String?
-      def read_chunk(limit)
+      #: -> String?
+      def read_chunk
         @deadline.await(@io, Soren::Error::ReadTimeout.new('read timeout')) do
-          @io.read_nonblock([limit, CHUNK_SIZE].min, exception: false)
+          @io.read_nonblock(CHUNK_SIZE, exception: false)
         end
-      end
-
-      #: (untyped source) -> untyped
-      def to_io(source)
-        return source if source.respond_to?(:read_nonblock)
-
-        if source.is_a?(String)
-          return StringIO.new(source)
-        end
-
-        raise Soren::Error::ParseError, 'source must be a readable IO object or String'
       end
     end
   end

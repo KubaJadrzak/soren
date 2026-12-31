@@ -26,20 +26,15 @@ module Soren
       @method = Soren::Types::Request::Method.new(method) #: Soren::Types::Request::Method
       @target = Soren::Types::Request::Target.new(target) #: Soren::Types::Request::Target
       @body = Soren::Types::Request::Body.new(body) #: Soren::Types::Request::Body
-      @headers = Soren::Types::Request::Headers.new(headers, content_length: content_length) #: Soren::Types::Request::Headers
+      @headers = Soren::Types::Request::Headers.new(headers) #: Soren::Types::Request::Headers
     end
 
     #: (host: String) -> String
     def to_http(host:)
       request_line = "#{@method.to_http} #{@target.to_http} HTTP/1.1"
-      header_lines = @headers.to_http(host: host)
-      body_text = @body.to_http
+      header_lines = @headers.to_http(host: host, content_length: content_length)
 
-      if body_text.nil?
-        [request_line, *header_lines, '', ''].join("\r\n")
-      else
-        [request_line, *header_lines, '', body_text].join("\r\n")
-      end
+      [request_line, *header_lines, '', @body.to_http.to_s].map(&:b).join("\r\n")
     end
 
     private

@@ -14,6 +14,8 @@ module Soren
 
       #: -> String
       def decode
+        return @body if @body.empty?
+
         inflate
       rescue Zlib::Error
         raise Soren::Error::ParseError, "invalid #{encoding} encoded body"

@@ -29,13 +29,31 @@ module Soren
         #: -> void
         def test_empty_string
           error = assert_raises(Soren::Error::ArgumentError) { Host.new('') }
-          assert_match(/host must be a non-empty String/, error.message)
+          assert_match(/host must be a valid, non-empty String/, error.message)
         end
 
         #: -> void
         def test_whitespace_string
           error = assert_raises(Soren::Error::ArgumentError) { Host.new('   ') }
-          assert_match(/host must be a non-empty String/, error.message)
+          assert_match(/host must be a valid, non-empty String/, error.message)
+        end
+
+        #: -> void
+        def test_invalid_encoding
+          error = assert_raises(Soren::Error::ArgumentError) { Host.new("\xFFexample.com") }
+          assert_match(/host must be a valid, non-empty String/, error.message)
+        end
+
+        #: -> void
+        def test_missing_host
+          error = assert_raises(Soren::Error::ArgumentError) { Host.new(nil) }
+          assert_match(/host must be a valid, non-empty String/, error.message)
+        end
+
+        #: -> void
+        def test_line_break_at_the_end
+          error = assert_raises(Soren::Error::ArgumentError) { Host.new("example.com\n") }
+          assert_match(/invalid host/, error.message)
         end
 
         #: -> void
@@ -54,6 +72,12 @@ module Soren
         def test_accepts_underscore
           host = Host.new('my_service')
           assert_equal 'my_service', host.to_s
+        end
+
+        #: -> void
+        def test_accepts_uppercase_letters
+          host = Host.new('Example.COM')
+          assert_equal 'Example.COM', host.to_s
         end
 
         #: -> void

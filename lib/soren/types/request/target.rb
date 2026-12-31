@@ -16,8 +16,8 @@ module Soren
         # @override
         #: (untyped target) -> String
         def validate(target)
-          unless target.is_a?(String) && !target.strip.empty?
-            raise Soren::Error::ArgumentError, 'target must be a non-empty String'
+          unless target.is_a?(String) && target.valid_encoding? && !target.strip.empty?
+            raise Soren::Error::ArgumentError, 'target must be a valid, non-empty String'
           end
 
           unless target.start_with?('/')

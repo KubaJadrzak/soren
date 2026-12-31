@@ -6,18 +6,18 @@ require_relative '../soren'
 
 # @requires_ancestor: Soren::Connection
 module SorenWebMockHook
-  #: (untyped request) -> Soren::Response
+  #: (Soren::Request request) -> Soren::Response
   def send(request)
-    return super unless WebMock::HttpLibAdapters::SorenAdapter.enabled? && request.is_a?(Soren::Request)
+    return super unless WebMock::HttpLibAdapters::SorenAdapter.enabled?
 
     sig = WebMock::RequestSignature.new(
       request.method.to_s.to_sym,
       "#{scheme}://#{host.to_http}:#{port}#{request.target}",
-      body:    request.body.to_s,
+      body:    request.body.to_http,
       headers: request.headers.to_h,
     )
 
-    WebMock::RequestRegistry.instance.requested_signatures.put(sig)
+    WebMock::RequestRegistry.instance.put(sig)
 
     if (webmock_response = WebMock::StubRegistry.instance.response_for_request(sig))
       webmock_response.raise_error_if_any

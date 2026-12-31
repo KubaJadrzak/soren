@@ -37,10 +37,10 @@ module Soren
         end
 
         #: -> void
-        def test_accepts_nil
+        def test_to_s_returns_empty_string_for_nil_body
           body = Body.new(nil)
 
-          assert_nil body.to_s
+          assert_equal '', body.to_s
         end
 
         #: -> void

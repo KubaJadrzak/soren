@@ -47,26 +47,40 @@ module Soren
         def test_rejects_non_string
           error = assert_raises(Soren::Error::ArgumentError) { Target.new(123) }
 
-          assert_equal 'target must be a non-empty String', error.message
+          assert_equal 'target must be a valid, non-empty String', error.message
         end
 
         #: -> void
         def test_rejects_empty_string
           error = assert_raises(Soren::Error::ArgumentError) { Target.new('') }
 
-          assert_equal 'target must be a non-empty String', error.message
+          assert_equal 'target must be a valid, non-empty String', error.message
         end
 
         #: -> void
         def test_rejects_whitespace_only_string
           error = assert_raises(Soren::Error::ArgumentError) { Target.new('   ') }
 
-          assert_equal 'target must be a non-empty String', error.message
+          assert_equal 'target must be a valid, non-empty String', error.message
+        end
+
+        #: -> void
+        def test_rejects_invalid_encoding
+          error = assert_raises(Soren::Error::ArgumentError) { Target.new("/\xFF") }
+
+          assert_equal 'target must be a valid, non-empty String', error.message
         end
 
         #: -> void
         def test_rejects_space
           error = assert_raises(Soren::Error::ArgumentError) { Target.new('/users?name=Jan Kowalski') }
+
+          assert_equal 'target must not contain spaces or control characters', error.message
+        end
+
+        #: -> void
+        def test_rejects_tab
+          error = assert_raises(Soren::Error::ArgumentError) { Target.new("/users\t1") }
 
           assert_equal 'target must not contain spaces or control characters', error.message
         end

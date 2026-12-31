@@ -23,7 +23,8 @@ module Soren
       #: -> String
       def inflate_raw
         inflater = Zlib::Inflate.new(-Zlib::MAX_WBITS)
-        inflater.inflate(@body)
+        inflater << @body
+        inflater.finish
       ensure
         inflater&.close
       end

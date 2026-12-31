@@ -12,6 +12,7 @@ bundle exec srb tc        # Sorbet type checking
 bin/console               # IRB with soren loaded
 bin/setup                 # install dependencies (first time)
 bin/tapioca gems          # regenerate sorbet/rbi/gems after changing a gem
+bin/tapioca annotations   # update sorbet/rbi/annotations after changing a gem
 ```
 
 Run a single test file:
@@ -37,7 +38,7 @@ Soren is a low-level Ruby HTTP client gem (Ruby >= 3.2). The public API is three
 | Facades | `lib/soren/{connection,request,response}.rb` | Public API; compose type classes and orchestrate layers below |
 | Types | `lib/soren/types/` | Validate and normalize every value; raise `Soren::Error::ArgumentError` for bad input and `ParseError` for a bad response |
 | Socket | `lib/soren/socket/` | `IO` writes the request, reads the response and translates system errors; `Reader` buffers the response and reads lines or an exact number of bytes |
-| Parsers | `lib/soren/parsers/response*.rb` | Parse HTTP status line, headers, and body (chunked, gzip, deflate) |
+| Parsers | `lib/soren/parsers/` | Parse HTTP status line, headers, and body (chunked, gzip, deflate) into a `Soren::Response` |
 | Decoders | `lib/soren/decoders/` | Gzip and deflate decompression |
 | Deadline | `lib/soren/deadline.rb` | Monotonic time limit for one phase (connect, write or read); `await` repeats a non-blocking socket call until it completes or the time runs out |
 | Errors | `lib/soren/error/` | Domain-specific hierarchy under `Soren::Error::Base` |
@@ -53,7 +54,7 @@ Soren is a low-level Ruby HTTP client gem (Ruby >= 3.2). The public API is three
 | `Types::Options::Timeout::Base` | `default` |
 | `Decoders::Base` | `encoding` and `inflate` |
 
-Every socket call goes through `Deadline#await` in its non-blocking form (`exception: false`), because a blocking call ignores the timeouts.
+Every read, write and TLS handshake goes through `Deadline#await` in its non-blocking form (`exception: false`), because a blocking call ignores the timeouts. `TCPSocket.new` gets the remaining time as arguments.
 
 **Error hierarchy:** All errors inherit `Soren::Error::Base < StandardError`. Specific classes: `ArgumentError`, `ConnectionError`, `TimeoutError`, `DNSFailure`, `ConnectionRefused`, `SSLError`, `ReadError`, `WriteTimeout`, `ReadTimeout`, `ParseError`, `ProtocolError`. Always rescue specific classes and re-raise as domain errors, preserving message context. The `:soren` adapter of [Sofia](https://github.com/KubaJadrzak/sofia) maps these classes to its own errors, so a new or renamed class needs a change there too.
 

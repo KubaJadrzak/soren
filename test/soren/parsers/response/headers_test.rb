@@ -27,6 +27,20 @@ module Soren
 
           assert_equal 'invalid HTTP header line', error.message
         end
+
+        #: -> void
+        def test_keeps_colons_in_value
+          parsed = Soren::Parsers::Response::Headers.new(['Location: https://example.com:8080/users']).parse
+
+          assert_equal({ 'location' => ['https://example.com:8080/users'] }, parsed)
+        end
+
+        #: -> void
+        def test_strips_spaces_around_key_and_value
+          parsed = Soren::Parsers::Response::Headers.new([' Content-Type :  text/plain ']).parse
+
+          assert_equal({ 'content-type' => ['text/plain'] }, parsed)
+        end
       end
     end
   end

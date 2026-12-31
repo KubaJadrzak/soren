@@ -5,6 +5,7 @@ require 'openssl'
 
 require_relative '../deadline'
 require_relative '../parsers/response'
+require_relative 'reader'
 
 module Soren
   module Socket
@@ -17,7 +18,7 @@ module Soren
         @host = host #: String
       end
 
-      #: -> Integer
+      #: -> void
       def write_request
         data = @request.to_http(host: @host)
         deadline = Deadline.start(@options.write_timeout)
@@ -28,24 +29,26 @@ module Soren
             @socket.write_nonblock(data.byteslice(total_written..), exception: false)
           end
         end
-
-        total_written
+      rescue Errno::EPIPE, Errno::ECONNRESET
+        # A server may answer a large request and close before it has read all of it, so its answer is still worth reading.
+        nil
       rescue Errno::ETIMEDOUT => e
         raise Soren::Error::WriteTimeout, "write timeout: #{e.message}"
-      rescue OpenSSL::SSL::SSLError => e
-        raise Soren::Error::SSLError, "SSL error: #{e.message}"
-      rescue SystemCallError, IOError => e
+      rescue OpenSSL::SSL::SSLError, SystemCallError, IOError => e
         raise Soren::Error::ConnectionError, "write error: #{e.message}"
       end
 
-      #: -> Hash[Symbol, untyped]
+      #: -> Soren::Response
       def read_response
-        deadline = Deadline.start(@options.read_timeout)
-        Soren::Parsers::Response.new(@socket, deadline: deadline).parse
+        reader = Reader.new(@socket, deadline: Deadline.start(@options.read_timeout))
+        Soren::Parsers::Response.new(reader).parse
       rescue Errno::ETIMEDOUT => e
         raise Soren::Error::ReadTimeout, "read timeout: #{e.message}"
       rescue OpenSSL::SSL::SSLError => e
-        raise Soren::Error::SSLError, "SSL error: #{e.message}"
+        # After the handshake, only an alert from the server is about TLS, such as a missing client certificate.
+        raise Soren::Error::SSLError, "SSL error: #{e.message}" if e.message.include?('alert')
+
+        raise Soren::Error::ReadError, "read error: #{e.message}"
       rescue SystemCallError, IOError => e
         raise Soren::Error::ReadError, "read error: #{e.message}"
       end

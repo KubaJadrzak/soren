@@ -10,11 +10,13 @@ module Soren
   class DeadlineTest < Minitest::Test
     #: -> void
     def test_start_uses_monotonic_clock_and_second_timeout
-      deadline = Process.stub(:clock_gettime, ->(*_) { 100.0 }) do
-        Deadline.start(2.5)
-      end
+      started_at = { Process::CLOCK_MONOTONIC => 100.0 }
+      checked_at = { Process::CLOCK_MONOTONIC => 101.0 }
 
-      assert_in_delta 1.5, Process.stub(:clock_gettime, ->(*_) { 101.0 }) { deadline.remaining }, 0.0001
+      deadline = Process.stub(:clock_gettime, ->(clock) { started_at[clock] }) { Deadline.start(2.5) }
+      remaining = Process.stub(:clock_gettime, ->(clock) { checked_at[clock] }) { deadline.remaining }
+
+      assert_in_delta 1.5, remaining, 0.0001
     end
 
     #: -> void
@@ -24,6 +26,14 @@ module Soren
       remaining = Process.stub(:clock_gettime, ->(*_) { 100.0 }) { deadline.remaining }
 
       assert_equal 0.0, remaining
+    end
+
+    #: -> void
+    def test_remaining_is_limited_for_a_very_long_timeout
+      deadline = Deadline.start(Float::INFINITY)
+
+      assert_equal Deadline::LONGEST_WAIT, deadline.remaining
+      assert_equal false, deadline.expired?
     end
 
     #: -> void
@@ -56,15 +66,13 @@ module Soren
     #: -> void
     def test_await_repeats_the_block_until_the_socket_is_readable
       reading, writing = UNIXSocket.pair
-      Thread.new do
-        sleep 0.05
-        writing.write('hello')
-      end
       attempts = 0
 
       result = Deadline.start(5.0).await(reading, Soren::Error::TimeoutError.new('too slow')) do
         attempts += 1
-        reading.read_nonblock(5, exception: false)
+        text = reading.read_nonblock(5, exception: false)
+        writing.write('hello') if attempts == 1
+        text
       end
 
       assert_equal 'hello', result
@@ -77,12 +85,36 @@ module Soren
     #: -> void
     def test_await_raises_given_error_when_deadline_passes
       reading, writing = UNIXSocket.pair
+      attempts = 0
 
       error = assert_raises(Soren::Error::ReadTimeout) do
-        Deadline.start(0.05).await(reading, Soren::Error::ReadTimeout.new('too slow')) { :wait_readable }
+        Deadline.start(0.05).await(reading, Soren::Error::ReadTimeout.new('too slow')) do
+          attempts += 1
+          :wait_readable
+        end
       end
 
       assert_equal 'too slow', error.message
+      assert_operator attempts, :<, 10
+    ensure
+      reading&.close
+      writing&.close
+    end
+
+    #: -> void
+    def test_await_waits_while_the_socket_is_not_writable
+      reading, writing = UNIXSocket.pair
+      writing.write_nonblock('x' * 100_000, exception: false) while writing.wait_writable(0)
+      attempts = 0
+
+      assert_raises(Soren::Error::WriteTimeout) do
+        Deadline.start(0.05).await(writing, Soren::Error::WriteTimeout.new('too slow')) do
+          attempts += 1
+          :wait_writable
+        end
+      end
+
+      assert_operator attempts, :<, 10
     ensure
       reading&.close
       writing&.close

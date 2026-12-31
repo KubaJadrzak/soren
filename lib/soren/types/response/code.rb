@@ -16,7 +16,7 @@ module Soren
 
         #: -> bool
         def no_body?
-          (100..199).cover?(value) || value == NO_CONTENT || value == NOT_MODIFIED
+          skip_parsing? || value == NO_CONTENT || value == NOT_MODIFIED
         end
 
         #: -> bool
@@ -29,8 +29,8 @@ module Soren
         # @override
         #: (untyped code) -> Integer
         def validate(code)
-          unless code.is_a?(Integer) && code.between?(100, 599)
-            raise Soren::Error::ParseError, 'code must be an Integer between 100 and 599'
+          unless code.is_a?(Integer) && code.between?(100, 999)
+            raise Soren::Error::ParseError, 'code must be an Integer between 100 and 999'
           end
 
           code

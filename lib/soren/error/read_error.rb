@@ -3,6 +3,6 @@
 
 module Soren
   module Error
-    class ReadError < Base; end
+    class ReadError < ConnectionError; end
   end
 end

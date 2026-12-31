@@ -20,6 +20,7 @@ module Soren
     #: -> void
     def teardown
       WebMock.reset!
+      WebMock.reset_callbacks
       WebMock.disable!
     end
 
@@ -47,6 +48,52 @@ module Soren
 
       assert_equal 201, response.code
       assert_equal 'created', response.body
+    end
+
+    #: -> void
+    def test_records_requests_made
+      stub_request(:any, /example.com/)
+
+      connection = Soren::Connection.new(host: 'example.com', port: 80, scheme: 'http')
+      connection.send(Soren::Request.new(method: :get, target: '/first'))
+      connection.send(Soren::Request.new(method: :post, target: '/second', body: 'hello'))
+
+      assert_equal %i[get post], WebMock.executed_requests.map(&:method)
+      assert_equal [nil, 'hello'], WebMock.executed_requests.map(&:body)
+    end
+
+    #: -> void
+    def test_matches_stub_by_scheme_port_and_headers
+      stub_request(:get, 'https://example.com:8443/hello')
+        .with(headers: { 'Accept' => 'text/plain' })
+        .to_return(body: 'hello')
+      connection = Soren::Connection.new(host: 'example.com', port: 8443, scheme: 'https')
+
+      response = connection.send(Soren::Request.new(method: :get, target: '/hello', headers: { 'Accept' => 'text/plain' }))
+
+      assert_equal 'hello', response.body
+    end
+
+    #: -> void
+    def test_raises_the_error_of_the_stub
+      stub_request(:get, 'http://example.com/broken').to_raise(Soren::Error::ConnectionRefused)
+      connection = Soren::Connection.new(host: 'example.com', port: 80, scheme: 'http')
+
+      assert_raises(Soren::Error::ConnectionRefused) do
+        connection.send(Soren::Request.new(method: :get, target: '/broken'))
+      end
+    end
+
+    #: -> void
+    def test_runs_callback_after_a_stubbed_request
+      bodies = [] #: Array[String]
+      WebMock.after_request { |_signature, response| bodies << response.body }
+      stub_request(:get, 'http://example.com/hello').to_return(body: 'hello')
+      connection = Soren::Connection.new(host: 'example.com', port: 80, scheme: 'http')
+
+      connection.send(Soren::Request.new(method: :get, target: '/hello'))
+
+      assert_equal ['hello'], bodies
     end
 
     #: -> void
@@ -170,6 +217,48 @@ module Soren
       response = connection.send(Soren::Request.new(method: :get, target: '/'))
 
       assert_equal 'real', response.body
+    ensure
+      server&.close
+    end
+
+    #: -> void
+    def test_performs_real_request_when_net_connect_is_allowed
+      server = TCPServer.new('127.0.0.1', 0)
+      Thread.new do
+        socket = server.accept
+        socket.gets("\r\n\r\n")
+        socket.write("HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nreal")
+        socket.close
+      end
+      port = server.local_address.ip_port
+      connection = Soren::Connection.new(host: '127.0.0.1', port: port, scheme: 'http')
+
+      WebMock.disable_net_connect!(allow_localhost: true)
+      response = connection.send(Soren::Request.new(method: :get, target: '/'))
+
+      assert_equal 'real', response.body
+      assert_requested :get, "http://127.0.0.1:#{port}/"
+    ensure
+      server&.close
+    end
+
+    #: -> void
+    def test_runs_callback_after_a_real_request
+      server = TCPServer.new('127.0.0.1', 0)
+      Thread.new do
+        socket = server.accept
+        socket.gets("\r\n\r\n")
+        socket.write("HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nreal")
+        socket.close
+      end
+      bodies = [] #: Array[String]
+      WebMock.after_request { |_signature, response| bodies << response.body }
+      WebMock.disable_net_connect!(allow_localhost: true)
+      connection = Soren::Connection.new(host: '127.0.0.1', port: server.local_address.ip_port, scheme: 'http')
+
+      connection.send(Soren::Request.new(method: :get, target: '/'))
+
+      assert_equal ['real'], bodies
     ensure
       server&.close
     end

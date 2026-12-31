@@ -8,30 +8,26 @@ module Soren
     module Request
       #: [Value = Hash[String, String]]
       class Headers < Base
-        #: (untyped headers, ?content_length: Integer?) -> void
-        def initialize(headers, content_length: nil)
-          @content_length = content_length #: Integer?
-          super(headers)
-        end
+        NAME = /\A[\w!#$%&'*+\-.^`|~]+\z/
 
         #: -> Hash[String, String]
         def to_h = value
 
-        #: (host: untyped) -> Array[String]
-        def to_http(host:)
-          unless host.is_a?(String) && !host.strip.empty?
-            raise Soren::Error::ArgumentError, 'host must be a non-empty String'
-          end
+        #: (host: String, content_length: Integer?) -> Array[String]
+        def to_http(host:, content_length:)
+          raise Soren::Error::ArgumentError, 'host must be a non-empty String' if host.strip.empty?
 
-          request_headers = value.dup
-          unless request_headers.keys.any? { |key| key.casecmp?('host') }
-            request_headers['Host'] = host
-          end
+          defaults = { 'Host' => host, 'User-Agent' => "soren/#{Soren::VERSION}", 'Connection' => 'close' }
+          defaults['Content-Length'] = content_length.to_s if content_length && !name?('Transfer-Encoding')
+          missing = defaults.reject { |name, _| name?(name) }
 
-          request_headers.map { |key, value| "#{key}: #{value}" }
+          missing.merge(value).map { |name, text| "#{name}: #{text}" }
         end
 
         private
+
+        #: (String name) -> bool
+        def name?(name) = value.keys.any? { |key| key.casecmp?(name) }
 
         # @override
         #: (untyped headers) -> Hash[String, String]
@@ -40,17 +36,19 @@ module Soren
             raise Soren::Error::ArgumentError, 'headers must be a Hash'
           end
 
-          unless headers.all? { |key, value| key.is_a?(String) && value.is_a?(String) }
+          unless headers.all? { |name, text| name.is_a?(String) && text.is_a?(String) }
             raise Soren::Error::ArgumentError, 'header keys and values must be Strings'
           end
 
-          if headers.flatten.any? { |text| text.include?("\r") || text.include?("\n") }
-            raise Soren::Error::ArgumentError, 'header keys and values must not contain line breaks'
+          unless headers.keys.all? { |name| name.valid_encoding? && name.match?(NAME) }
+            raise Soren::Error::ArgumentError, 'header keys must be valid header names'
           end
 
-          return headers if @content_length.nil? || headers.keys.any? { |key| key.casecmp?('content-length') }
+          if headers.values.any? { |text| text.include?("\r") || text.include?("\n") }
+            raise Soren::Error::ArgumentError, 'header values must not contain line breaks'
+          end
 
-          headers.merge('Content-Length' => @content_length.to_s)
+          headers.dup
         end
       end
     end

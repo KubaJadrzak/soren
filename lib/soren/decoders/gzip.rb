@@ -1,8 +1,6 @@
 # typed: strict
 # frozen_string_literal: true
 
-require 'stringio'
-
 require_relative 'base'
 
 module Soren
@@ -17,7 +15,7 @@ module Soren
       # @override
       #: -> String
       def inflate
-        Zlib::GzipReader.new(StringIO.new(@body)).read
+        Zlib.gunzip(@body)
       end
     end
   end

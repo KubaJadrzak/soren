@@ -40,7 +40,7 @@ module Soren
 
           @headers.content_encodings.reverse_each do |encoding|
             decoded_body = case encoding
-                           when 'gzip'
+                           when 'gzip', 'x-gzip'
                              Soren::Decoders::Gzip.new(decoded_body).decode
                            when 'deflate'
                              Soren::Decoders::Deflate.new(decoded_body).decode
@@ -54,7 +54,7 @@ module Soren
 
         #: -> String
         def parse_chunked_body
-          body = +''
+          body = String.new
 
           loop do
             chunk_size = read_chunk_size

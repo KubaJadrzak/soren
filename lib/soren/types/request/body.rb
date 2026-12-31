@@ -9,9 +9,6 @@ module Soren
       #: [Value = String?]
       class Body < Base
         #: -> String?
-        def to_s = value
-
-        #: -> String?
         def to_http = value
 
         private

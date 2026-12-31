@@ -9,19 +9,12 @@ Gem::Specification.new do |spec|
   spec.email = ['kuba.jadrzak@gmail.com']
 
   spec.summary = 'Simple HTTP client library'
-  spec.description = 'Simple HTTP client library'
+  spec.description = 'Sends HTTP and HTTPS requests with separate connect, write and read timeouts, decodes gzip and deflate, and works with WebMock.'
   spec.homepage = 'https://github.com/KubaJadrzak/soren'
   spec.license = 'MIT'
   spec.required_ruby_version = '>= 3.2'
 
-  gemspec = File.basename(__FILE__)
-  spec.files = IO.popen(%w[git ls-files -z], chdir: __dir__, err: IO::NULL) do |ls|
-    ls.readlines("\x0", chomp: true).reject do |f|
-      (f == gemspec) ||
-        f.start_with?(*%w[bin/ test/ sorbet/ .git .rubocop Gemfile]) ||
-        f == 'appveyor.yml'
-    end
-  end
+  spec.files = Dir.glob(%w[lib/**/*.rb sig/**/*.rbs CHANGELOG.md LICENSE.txt README.md], base: __dir__)
   spec.require_paths = ['lib']
 
   spec.metadata['homepage_uri'] = spec.homepage

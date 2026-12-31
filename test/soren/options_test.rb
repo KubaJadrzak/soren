@@ -50,5 +50,26 @@ module Soren
 
       assert_equal 'unsupported option: unknown_timeout', error.message
     end
+
+    #: -> void
+    def test_rejects_options_that_are_not_a_hash
+      error = assert_raises(Soren::Error::ArgumentError) { Options.new('read_timeout') }
+
+      assert_equal 'options must be a Hash', error.message
+    end
+
+    #: -> void
+    def test_rejects_key_that_is_not_a_string_or_symbol
+      error = assert_raises(Soren::Error::ArgumentError) { Options.new({ 1 => 2.0 }) }
+
+      assert_equal 'option keys must be strings or symbols', error.message
+    end
+
+    #: -> void
+    def test_rejects_timeout_of_another_type
+      error = assert_raises(Soren::Error::ArgumentError) { Options.new({ read_timeout: [1] }) }
+
+      assert_equal 'timeout must be a float', error.message
+    end
   end
 end

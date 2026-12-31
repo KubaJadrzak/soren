@@ -31,7 +31,12 @@ module Soren
     #: -> (TCPSocket | OpenSSL::SSL::SSLSocket)
     def open_socket
       deadline = Deadline.start(@options.connect_timeout)
-      tcp = TCPSocket.new(@host.to_s, @port.to_i, connect_timeout: deadline.remaining)
+      tcp = TCPSocket.new(
+        @host.to_s,
+        @port.to_i,
+        resolv_timeout:  deadline.remaining,
+        connect_timeout: deadline.remaining,
+      )
 
       @scheme.https? ? open_ssl_socket(tcp, deadline) : tcp
     rescue IO::TimeoutError, Errno::ETIMEDOUT => e
@@ -51,7 +56,7 @@ module Soren
       socket = open_socket
       io = Soren::Socket::IO.new(socket, request, @options, host: host_header)
       io.write_request
-      Soren::Response.new(io.read_response)
+      io.read_response
     ensure
       socket&.close
     end
@@ -70,6 +75,7 @@ module Soren
     #: (TCPSocket tcp, Soren::Deadline deadline) -> OpenSSL::SSL::SSLSocket
     def open_ssl_socket(tcp, deadline)
       context = OpenSSL::SSL::SSLContext.new
+      # OpenSSL only checks names during the handshake; post_connection_check covers IP addresses.
       context.set_params(verify_hostname: !@host.ip_address?)
 
       ssl = OpenSSL::SSL::SSLSocket.new(tcp, context)
@@ -79,10 +85,10 @@ module Soren
         ssl.connect_nonblock(exception: false)
       end
       ssl.post_connection_check(@host.to_s)
+      verified = true
       ssl
-    rescue StandardError
-      tcp.close
-      raise
+    ensure
+      tcp.close unless verified
     end
 
     #: -> String

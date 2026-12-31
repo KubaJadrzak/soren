@@ -11,18 +11,18 @@ module Soren
         #: -> Hash[String, Array[String]]
         def to_h = value
 
-        #: (untyped key) -> Array[String]
+        #: (String key) -> Array[String]
         def get_all(key)
-          return [] unless key.is_a?(String)
-
           value[key.downcase] || []
         end
 
         #: -> Integer?
         def content_length
-          length = get_all('content-length').first
-          return if length.nil?
-          raise Soren::Error::ParseError, 'invalid Content-Length' unless length.match?(/\A\d+\z/)
+          values = get_all('content-length')
+          return if values.empty?
+
+          length, *others = split_header_values(values).uniq
+          raise Soren::Error::ParseError, 'invalid Content-Length' unless others.empty? && length&.match?(/\A\d+\z/)
 
           length.to_i
         end
