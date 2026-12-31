@@ -1,11 +1,11 @@
 # typed: strict
 # frozen_string_literal: true
 
-require_relative '../../test_helper'
-require_relative '../../../lib/soren/parsers/response/body'
-require_relative '../../../lib/soren/types/response/headers'
-require_relative '../../../lib/soren/types/response/code'
-require_relative '../../../lib/soren/socket/reader'
+require_relative '../../../test_helper'
+require_relative '../../../../lib/soren/parsers/response/body'
+require_relative '../../../../lib/soren/types/response/headers'
+require_relative '../../../../lib/soren/types/response/code'
+require_relative '../../../../lib/soren/socket/reader'
 require 'stringio'
 require 'zlib'
 

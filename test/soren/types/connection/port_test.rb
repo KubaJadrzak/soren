@@ -1,8 +1,8 @@
 # typed: strict
 # frozen_string_literal: true
 
-require_relative '../../test_helper'
-require_relative '../../../lib/soren/types/connection/port'
+require_relative '../../../test_helper'
+require_relative '../../../../lib/soren/types/connection/port'
 
 module Soren
   module Types
