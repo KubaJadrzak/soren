@@ -17,7 +17,8 @@ require_relative 'socket/io'
 
 module Soren
   class Connection
-    attr_reader :options #: Soren::Options?
+    #: Soren::Options?
+    attr_reader :options
 
     #: (?host: untyped, ?port: untyped, ?scheme: untyped, ?uri: untyped, ?options: untyped) -> void
     def initialize(host: nil, port: nil, scheme: nil, uri: nil, options: {})

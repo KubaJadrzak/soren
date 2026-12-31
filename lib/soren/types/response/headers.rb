@@ -62,7 +62,7 @@ module Soren
 
           normalized_headers = {}
           headers.each do |key, value|
-            unless key.is_a?(String) && value.is_a?(Array) && value.all? { |item| item.is_a?(String) }
+            unless key.is_a?(String) && value.is_a?(Array) && value.all?(String)
               raise Soren::Error::ParseError, 'headers must be a Hash[String, Array[String]]'
             end
 

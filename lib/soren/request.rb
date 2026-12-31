@@ -9,10 +9,17 @@ require_relative 'types/request/body'
 module Soren
   class Request
 
-    attr_reader :method #: Soren::Types::Request::Method?
-    attr_reader :target #: Soren::Types::Request::Target?
-    attr_reader :headers #: Soren::Types::Request::Headers?
-    attr_reader :body #: Soren::Types::Request::Body?
+    #: Soren::Types::Request::Method?
+    attr_reader :method
+
+    #: Soren::Types::Request::Target?
+    attr_reader :target
+
+    #: Soren::Types::Request::Headers?
+    attr_reader :headers
+
+    #: Soren::Types::Request::Body?
+    attr_reader :body
 
     #: (method: untyped, target: untyped, ?headers: untyped, ?body: untyped) -> void
     def initialize(method:, target:, headers: {}, body: nil)

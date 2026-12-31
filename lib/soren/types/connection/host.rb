@@ -23,7 +23,7 @@ module Soren
             raise Soren::Error::ArgumentError, 'host must be a non-empty String'
           end
 
-          raise Soren::Error::ArgumentError, 'invalid host' unless host =~ /\A[a-z0-9\-\.]+\z/i ||
+          raise Soren::Error::ArgumentError, 'invalid host' unless host =~ /\A[a-z0-9\-.]+\z/i ||
                                                                    host =~ Resolv::IPv4::Regex ||
                                                                    host =~ Resolv::IPv6::Regex
 
