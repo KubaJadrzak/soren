@@ -8,16 +8,14 @@ module Soren
   class Options
     AVAILABLE_OPTIONS = %i[read_timeout connect_timeout write_timeout].freeze
 
-    # rubocop:disable Style/OptionHash
-    #: (?untyped) -> void
-    def initialize(options = {})
-      normalized_options = normalize_options(options)
+    #: (?untyped values) -> void
+    def initialize(values = {})
+      normalized_options = normalize_options(values)
 
       @read_timeout = Soren::Types::Options::Timeout::ReadTimeout.new(normalized_options[:read_timeout]) #: Soren::Types::Options::Timeout::ReadTimeout
       @connect_timeout = Soren::Types::Options::Timeout::ConnectTimeout.new(normalized_options[:connect_timeout]) #: Soren::Types::Options::Timeout::ConnectTimeout
       @write_timeout = Soren::Types::Options::Timeout::WriteTimeout.new(normalized_options[:write_timeout]) #: Soren::Types::Options::Timeout::WriteTimeout
     end
-    # rubocop:enable Style/OptionHash
 
     #: -> Float
     def read_timeout
@@ -36,7 +34,7 @@ module Soren
 
     private
 
-    #: (untyped) -> Hash[Symbol, untyped]
+    #: (untyped options) -> Hash[Symbol, untyped]
     def normalize_options(options)
       unless options.is_a?(Hash)
         raise Soren::Error::ArgumentError, 'options must be a Hash'
@@ -57,7 +55,7 @@ module Soren
       normalized_options
     end
 
-    #: (Symbol | String) -> Symbol
+    #: (untyped key) -> Symbol
     def normalize_key(key)
       return key if key.is_a?(Symbol)
       return key.to_sym if key.is_a?(String)

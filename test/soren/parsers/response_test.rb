@@ -1,3 +1,4 @@
+# typed: strict
 # frozen_string_literal: true
 
 require_relative '../../test_helper'
@@ -7,6 +8,7 @@ module Soren
   module Parsers
     class Response
       class ResponseTest < Minitest::Test
+        #: -> void
         def test_parses_response_into_status_line_headers_and_body
           raw_response = [
             'HTTP/1.1 200 OK',
@@ -30,6 +32,7 @@ module Soren
           assert_equal 'hello', parsed[:body].to_s
         end
 
+        #: -> void
         def test_raises_parse_error_for_invalid_status_line
           error = assert_raises(Soren::Error::ParseError) do
             Response.new("INVALID\r\n\r\n").parse
@@ -38,6 +41,21 @@ module Soren
           assert_equal 'invalid HTTP status line', error.message
         end
 
+        #: -> void
+        def test_raises_read_error_when_response_is_empty
+          error = assert_raises(Soren::Error::ReadError) { Response.new('').parse }
+
+          assert_equal 'unexpected EOF while reading', error.message
+        end
+
+        #: -> void
+        def test_raises_read_error_when_response_ends_inside_the_headers
+          error = assert_raises(Soren::Error::ReadError) { Response.new("HTTP/1.1 200 OK\r\nConnection: close\r\n").parse }
+
+          assert_equal 'unexpected EOF while reading', error.message
+        end
+
+        #: -> void
         def test_parses_response_with_no_reason_phrase
           raw_response = "HTTP/1.1 200\r\nContent-Length: 0\r\n\r\n"
 
@@ -47,6 +65,7 @@ module Soren
           assert_equal '', parsed[:status_line][:message].to_s
         end
 
+        #: -> void
         def test_skips_100_continue_and_parses_final_response
           raw_response = [
             'HTTP/1.1 100 Continue',
@@ -63,6 +82,7 @@ module Soren
           assert_equal 'ok', parsed[:body].to_s
         end
 
+        #: -> void
         def test_raises_protocol_error_for_unsupported_encoding
           raw_response = [
             'HTTP/1.1 200 OK',

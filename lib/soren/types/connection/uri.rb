@@ -3,43 +3,38 @@
 
 require 'uri'
 
+require_relative '../base'
+
 module Soren
   module Types
     module Connection
-      class Uri
-        #: (untyped) -> void
-        def initialize(uri)
-          @uri = validate(uri) #: URI::HTTP
-        end
-
+      #: [Value = URI::HTTP]
+      class Uri < Base
         #: -> String?
         def host
-          @uri.host
+          value.hostname
         end
 
         #: -> Integer?
         def port
-          @uri.port
+          value.port
         end
 
         #: -> String?
         def scheme
-          @uri.scheme
+          value.scheme
         end
 
         private
 
-        #: (untyped) -> URI::HTTP
+        # @override
+        #: (untyped uri) -> URI::HTTP
         def validate(uri)
           unless uri.is_a?(URI::HTTP)
             raise Soren::Error::ArgumentError, 'uri must be a URI::HTTP or URI::HTTPS object'
           end
 
-          uri_host = uri.host
-          uri_port = uri.port
-          uri_scheme = uri.scheme
-
-          if uri_host.blank? || uri_port.nil? || uri_scheme.blank?
+          if uri.host.to_s.empty? || uri.port.nil? || uri.scheme.to_s.empty?
             raise Soren::Error::ArgumentError, 'uri must include a host, port and scheme'
           end
 

@@ -1,36 +1,33 @@
 # typed: strict
 # frozen_string_literal: true
 
+require_relative '../base'
+
 module Soren
   module Types
     module Response
-      class Code
+      #: [Value = Integer]
+      class Code < Base
         NO_CONTENT = 204
         NOT_MODIFIED = 304
 
-        #: (untyped) -> void
-        def initialize(code)
-          @code = validate(code) #: Integer
-        end
-
         #: -> Integer
-        def to_i
-          @code
-        end
+        def to_i = value
 
         #: -> bool
         def no_body?
-          (100..199).cover?(@code) || @code == NO_CONTENT || @code == NOT_MODIFIED
+          (100..199).cover?(value) || value == NO_CONTENT || value == NOT_MODIFIED
         end
 
         #: -> bool
         def skip_parsing?
-          (100..199).cover?(@code)
+          (100..199).cover?(value)
         end
 
         private
 
-        #: (untyped) -> Integer
+        # @override
+        #: (untyped code) -> Integer
         def validate(code)
           unless code.is_a?(Integer) && code.between?(100, 599)
             raise Soren::Error::ParseError, 'code must be an Integer between 100 and 599'

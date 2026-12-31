@@ -10,7 +10,7 @@ require_relative 'types/response/body'
 module Soren
   class Response
 
-    #: (Hash[Symbol, untyped]) -> void
+    #: (Hash[Symbol, untyped] parsed_response) -> void
     def initialize(parsed_response)
       parsed_status_line = parsed_response[:status_line]
       @version = parsed_status_line[:version] #: Soren::Types::Response::Version

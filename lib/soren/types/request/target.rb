@@ -1,35 +1,31 @@
 # typed: strict
 # frozen_string_literal: true
 
+require_relative '../base'
+
 module Soren
   module Types
     module Request
-      class Target
-        #: (untyped) -> void
-        def initialize(target)
-          @target = validate(target) #: String
-        end
-
+      #: [Value = String]
+      class Target < Base
         #: -> String
-        def to_s
-          @target
-        end
-
-        #: -> String
-        def to_http
-          @target
-        end
+        def to_http = value
 
         private
 
-        #: (untyped) -> String
+        # @override
+        #: (untyped target) -> String
         def validate(target)
-          unless target.is_a?(String) && !target.blank?
+          unless target.is_a?(String) && !target.strip.empty?
             raise Soren::Error::ArgumentError, 'target must be a non-empty String'
           end
 
           unless target.start_with?('/')
             raise Soren::Error::ArgumentError, 'target must start with /'
+          end
+
+          if target.match?(/[[:cntrl:] ]/)
+            raise Soren::Error::ArgumentError, 'target must not contain spaces or control characters'
           end
 
           target

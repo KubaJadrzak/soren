@@ -8,11 +8,13 @@ module Soren
   module Types
     module Options
       module Timeout
+        #: [Value = Float]
         class ConnectTimeout < Base
-          #: (untyped) -> void
-          def initialize(timeout)
-            super(timeout, default: Soren::Defaults::Options::CONNECT_TIMEOUT)
-          end
+          private
+
+          # @override
+          #: -> Float
+          def default = Soren::Defaults::Options::CONNECT_TIMEOUT
         end
       end
     end

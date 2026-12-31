@@ -60,19 +60,21 @@ connection = Soren::Connection.new(uri: URI('https://example.com'))
 
 Do not use both at the same time!!!
 
+### HTTPS
+
+With `https`, Soren verifies that the server's certificate comes from a trusted authority and belongs to the host you connect to. If not, `send` raises `Soren::Error::SSLError`.
+
+Soren trusts the same authorities as OpenSSL. If your server uses a private one, set the `SSL_CERT_FILE` environment variable to a file with its certificate. That file replaces the default one, so add the public authorities to it if you need them too.
+
 ## Options
 
 Soren currently supports timeouts as configuration options, with the following three available:
 
-- `connect_timeout`
-- `write_timeout`
-- `read_timeout`
-
-Defaults:
-
-- `connect_timeout`: `5.0`
-- `write_timeout`: `10.0`
-- `read_timeout`: `30.0`
+| Option | Default (seconds) | Limits the time for |
+|---|---|---|
+| `connect_timeout` | `5.0` | opening the connection, including the TLS handshake but not the DNS lookup |
+| `write_timeout` | `10.0` | sending the whole request |
+| `read_timeout` | `30.0` | receiving the whole response, so raise it for large downloads |
 
 Example:
 
@@ -128,21 +130,23 @@ end
 
 ### Error Classes
 
-- `Soren::Error::ArgumentError`
-- `Soren::Error::ConnectionError`
-- `Soren::Error::TimeoutError`
-- `Soren::Error::DNSFailure`
-- `Soren::Error::ConnectionRefused`
-- `Soren::Error::SSLError`
-- `Soren::Error::ReadError`
-- `Soren::Error::WriteTimeout`
-- `Soren::Error::ReadTimeout`
-- `Soren::Error::ParseError`
-- `Soren::Error::ProtocolError`
+| Class | Parent | Raised when |
+|---|---|---|
+| `Soren::Error::ArgumentError` | `Base` | a connection or request is created with invalid values |
+| `Soren::Error::ConnectionError` | `Base` | the connection cannot be opened, or breaks while the request is sent |
+| `Soren::Error::DNSFailure` | `ConnectionError` | the host name cannot be found |
+| `Soren::Error::ConnectionRefused` | `ConnectionError` | nothing listens on the port |
+| `Soren::Error::TimeoutError` | `ConnectionError` | `connect_timeout` runs out |
+| `Soren::Error::WriteTimeout` | `TimeoutError` | `write_timeout` runs out |
+| `Soren::Error::ReadTimeout` | `TimeoutError` | `read_timeout` runs out |
+| `Soren::Error::SSLError` | `Base` | the TLS handshake fails or the certificate is rejected |
+| `Soren::Error::ReadError` | `Base` | the connection breaks or closes before the whole response arrives |
+| `Soren::Error::ParseError` | `Base` | the response is not valid HTTP, or its body cannot be decoded |
+| `Soren::Error::ProtocolError` | `Base` | the response uses a content encoding other than gzip and deflate |
 
 ### Webmock
 
-`Soren` supports Webmock. In order to allow Webmock to work with `Soren` you need to `require 'soren/webmock'`
+`Soren` supports Webmock. In order to allow Webmock to work with `Soren` you need to `require 'soren/webmock'`, before or after Webmock itself. Your stubs then apply to `Soren` whenever Webmock is enabled.
 
 ## Development
 

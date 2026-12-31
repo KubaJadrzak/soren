@@ -1,26 +1,29 @@
 # typed: strict
 # frozen_string_literal: true
 
+require_relative '../../base'
+
 module Soren
   module Types
     module Options
       module Timeout
-        class Base
-          #: (Float | Integer | String | nil, ?default: Float?) -> void
-          def initialize(timeout, default: nil)
-            timeout = default if timeout.blank?
-            @timeout = validate(timeout) #: Float
-          end
-
+        # @abstract
+        #: [Value = Float]
+        class Base < Types::Base
           #: -> Float
-          def to_f
-            @timeout
-          end
+          def to_f = value
 
           private
 
-          #: (Float | Integer | String | nil) -> Float
+          # @abstract
+          #: -> Float
+          def default = super
+
+          # @override
+          #: (untyped timeout) -> Float
           def validate(timeout)
+            timeout = default if timeout.to_s.strip.empty?
+
             if timeout.is_a?(String)
               begin
                 timeout = Float(timeout)

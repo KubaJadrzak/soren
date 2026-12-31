@@ -1,35 +1,30 @@
 # typed: strict
 # frozen_string_literal: true
 
+require_relative '../base'
+
 module Soren
   module Types
     module Response
-      class Headers
-        #: (untyped) -> void
-        def initialize(headers)
-          @headers = validate(headers) #: Hash[String, Array[String]]
-        end
-
+      #: [Value = Hash[String, Array[String]]]
+      class Headers < Base
         #: -> Hash[String, Array[String]]
-        def to_h
-          @headers
-        end
+        def to_h = value
 
-        #: (untyped) -> Array[String]
+        #: (untyped key) -> Array[String]
         def get_all(key)
           return [] unless key.is_a?(String)
 
-          @headers[key.downcase] || []
+          value[key.downcase] || []
         end
 
         #: -> Integer?
         def content_length
-          value = get_all('content-length').first
-          return if value.blank?
+          length = get_all('content-length').first
+          return if length.nil?
+          raise Soren::Error::ParseError, 'invalid Content-Length' unless length.match?(/\A\d+\z/)
 
-          Integer(value)
-        rescue ArgumentError
-          nil
+          length.to_i
         end
 
         #: -> bool
@@ -37,50 +32,38 @@ module Soren
           split_header_values(get_all('transfer-encoding')).include?('chunked')
         end
 
-        #: -> bool
-        def keep_alive?
-          values = split_header_values(get_all('connection'))
-
-          return false if values.include?('close')
-          return true if values.include?('keep-alive')
-
-          true
-        end
-
         #: -> Array[String]
         def content_encodings
-          split_header_values(get_all('content-encoding')).reject { |encoding| encoding.blank? || encoding == 'identity' }
+          split_header_values(get_all('content-encoding')).reject { |encoding| encoding.empty? || encoding == 'identity' }
         end
 
         private
 
-        #: (untyped) -> Hash[String, Array[String]]
+        # @override
+        #: (untyped headers) -> Hash[String, Array[String]]
         def validate(headers)
           unless headers.is_a?(Hash)
             raise Soren::Error::ParseError, 'headers must be a Hash'
           end
 
-          normalized_headers = {}
+          normalized_headers = {} #: Hash[String, Array[String]]
           headers.each do |key, value|
             unless key.is_a?(String) && value.is_a?(Array) && value.all?(String)
               raise Soren::Error::ParseError, 'headers must be a Hash[String, Array[String]]'
             end
 
-            normalized_key = key.downcase
-            normalized_headers[normalized_key] ||= []
-            normalized_headers[normalized_key].concat(value)
+            (normalized_headers[key.downcase] ||= []).concat(value)
           end
 
           normalized_headers
         end
 
-        #: (Array[String]) -> Array[String]
+        #: (Array[String] values) -> Array[String]
         def split_header_values(values)
           values.flat_map do |value|
             value.split(',').map { |v| v.strip.downcase }
           end
         end
-
       end
     end
   end

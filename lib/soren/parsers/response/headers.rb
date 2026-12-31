@@ -5,18 +5,16 @@ module Soren
   module Parsers
     class Response
       class Headers
-        #: (untyped) -> void
+        #: (Array[String] header_lines) -> void
         def initialize(header_lines)
-          @header_lines = header_lines #: untyped
+          @header_lines = header_lines #: Array[String]
         end
 
         #: -> Hash[String, Array[String]]
         def parse
           parsed_headers = {} #: Hash[String, Array[String]]
 
-          Array(@header_lines).each do |line|
-            next if line.blank?
-
+          @header_lines.each do |line|
             key, value = line.split(':', 2)
             unless key && value
               raise Soren::Error::ParseError, 'invalid HTTP header line'

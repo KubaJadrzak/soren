@@ -8,11 +8,13 @@ module Soren
   module Types
     module Options
       module Timeout
+        #: [Value = Float]
         class ReadTimeout < Base
-          #: (untyped) -> void
-          def initialize(timeout)
-            super(timeout, default: Soren::Defaults::Options::READ_TIMEOUT)
-          end
+          private
+
+          # @override
+          #: -> Float
+          def default = Soren::Defaults::Options::READ_TIMEOUT
         end
       end
     end

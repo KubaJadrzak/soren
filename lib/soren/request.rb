@@ -9,16 +9,16 @@ require_relative 'types/request/body'
 module Soren
   class Request
 
-    #: Soren::Types::Request::Method?
+    #: Soren::Types::Request::Method
     attr_reader :method
 
-    #: Soren::Types::Request::Target?
+    #: Soren::Types::Request::Target
     attr_reader :target
 
-    #: Soren::Types::Request::Headers?
+    #: Soren::Types::Request::Headers
     attr_reader :headers
 
-    #: Soren::Types::Request::Body?
+    #: Soren::Types::Request::Body
     attr_reader :body
 
     #: (method: untyped, target: untyped, ?headers: untyped, ?body: untyped) -> void
@@ -26,7 +26,7 @@ module Soren
       @method = Soren::Types::Request::Method.new(method) #: Soren::Types::Request::Method
       @target = Soren::Types::Request::Target.new(target) #: Soren::Types::Request::Target
       @body = Soren::Types::Request::Body.new(body) #: Soren::Types::Request::Body
-      @headers = Soren::Types::Request::Headers.new(headers, content_length: @body.to_http&.bytesize) #: Soren::Types::Request::Headers
+      @headers = Soren::Types::Request::Headers.new(headers, content_length: content_length) #: Soren::Types::Request::Headers
     end
 
     #: (host: String) -> String
@@ -42,5 +42,14 @@ module Soren
       end
     end
 
+    private
+
+    #: -> Integer?
+    def content_length
+      body_text = @body.to_http
+      return body_text.bytesize if body_text
+
+      0 if @method.expects_body?
+    end
   end
 end

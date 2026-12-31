@@ -94,7 +94,6 @@ Style/MethodCallWithArgsParentheses:
   Enabled: false
 Style/OneClassPerFile:
   Exclude:
-    - lib/soren/core_ext/blank.rb
     - lib/soren/webmock.rb
 Style/ModuleFunction:
   EnforcedStyle: extend_self
@@ -180,4 +179,6 @@ Bundler/GemVersion:
 Style/MethodCalledOnDoEndBlock:
   Enabled: false
 Lint/SuppressedException:
+  Enabled: false
+Lint/UselessMethodDefinition:
   Enabled: false

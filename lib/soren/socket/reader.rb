@@ -4,63 +4,75 @@
 require 'stringio'
 
 require_relative '../deadline'
+require_relative '../defaults/options'
 
 module Soren
   module Socket
     class Reader
-      #: (untyped, ?deadline: Deadline?) -> void
-      def initialize(source, deadline: nil)
+      CHUNK_SIZE = 16_384
+
+      #: (untyped source, ?deadline: Deadline) -> void
+      def initialize(source, deadline: Deadline.start(Soren::Defaults::Options::READ_TIMEOUT))
         @io = to_io(source) #: untyped
-        @deadline = deadline #: Deadline?
+        @deadline = deadline #: Deadline
+        @buffer = String.new #: String
       end
 
       #: -> String?
       def read_line
-        check_deadline_expired
-        @io.gets
+        read_line_with_terminator("\n")
       end
 
-      #: (String) -> String?
+      #: (String terminator) -> String?
       def read_line_with_terminator(terminator)
-        check_deadline_expired
-        @io.gets(terminator)
-      end
+        until @buffer.include?(terminator)
+          chunk = read_chunk(CHUNK_SIZE)
+          break if chunk.nil?
 
-      #: (Integer) -> String
-      def read_exactly(length)
-        return '' if length <= 0
-
-        check_deadline_expired
-        buffer = +''
-        while buffer.bytesize < length
-          check_deadline_expired
-          chunk = @io.read(length - buffer.bytesize)
-          raise Soren::Error::ReadError, 'unexpected EOF while reading' if chunk.nil?
-
-          buffer << chunk
+          @buffer << chunk
         end
 
-        buffer
+        line, separator, @buffer = @buffer.partition(terminator)
+        line << separator
+        line unless line.empty?
+      end
+
+      #: (Integer length) -> String
+      def read_exactly(length)
+        data = +''
+
+        while data.bytesize < length
+          missing = length - data.bytesize
+          chunk = @buffer.empty? ? read_chunk(missing) : @buffer.slice!(0, missing)
+          raise Soren::Error::ReadError, 'unexpected EOF while reading' if chunk.nil?
+
+          data << chunk
+        end
+
+        data
       end
 
       #: -> String
       def read_all
-        check_deadline_expired
-        @io.read.to_s
+        while (chunk = read_chunk(CHUNK_SIZE))
+          @buffer << chunk
+        end
+
+        @buffer.slice!(0..).to_s
       end
 
       private
 
-      #: -> void
-      def check_deadline_expired
-        return if @deadline.nil?
-
-        raise Soren::Error::ReadTimeout if @deadline.expired?
+      #: (Integer limit) -> String?
+      def read_chunk(limit)
+        @deadline.await(@io, Soren::Error::ReadTimeout.new('read timeout')) do
+          @io.read_nonblock([limit, CHUNK_SIZE].min, exception: false)
+        end
       end
 
-      #: (untyped) -> untyped
+      #: (untyped source) -> untyped
       def to_io(source)
-        return source if source.respond_to?(:gets) && source.respond_to?(:read)
+        return source if source.respond_to?(:read_nonblock)
 
         if source.is_a?(String)
           return StringIO.new(source)

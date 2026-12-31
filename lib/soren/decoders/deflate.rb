@@ -1,31 +1,29 @@
 # typed: strict
 # frozen_string_literal: true
 
-require 'zlib'
+require_relative 'base'
 
 module Soren
   module Decoders
-    class Deflate
-      #: (String) -> void
-      def initialize(body)
-        @body = body #: String
-      end
-
-      #: -> String
-      def decode
-        Zlib::Inflate.inflate(@body)
-      rescue Zlib::Error
-        decode_raw_deflate
-      end
-
+    class Deflate < Base
       private
 
+      # @override
       #: -> String
-      def decode_raw_deflate
+      def encoding = 'deflate'
+
+      # @override
+      #: -> String
+      def inflate
+        Zlib::Inflate.inflate(@body)
+      rescue Zlib::Error
+        inflate_raw
+      end
+
+      #: -> String
+      def inflate_raw
         inflater = Zlib::Inflate.new(-Zlib::MAX_WBITS)
         inflater.inflate(@body)
-      rescue Zlib::Error
-        raise Soren::Error::ParseError, 'invalid deflate encoded body'
       ensure
         inflater&.close
       end

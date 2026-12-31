@@ -1,22 +1,23 @@
 # typed: strict
 # frozen_string_literal: true
 
-require 'zlib'
 require 'stringio'
+
+require_relative 'base'
 
 module Soren
   module Decoders
-    class Gzip
-      #: (String) -> void
-      def initialize(body)
-        @body = body #: String
-      end
+    class Gzip < Base
+      private
 
+      # @override
       #: -> String
-      def decode
+      def encoding = 'gzip'
+
+      # @override
+      #: -> String
+      def inflate
         Zlib::GzipReader.new(StringIO.new(@body)).read
-      rescue Zlib::Error
-        raise Soren::Error::ParseError, 'invalid gzip encoded body'
       end
     end
   end

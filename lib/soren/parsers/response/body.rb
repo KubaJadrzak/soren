@@ -19,32 +19,22 @@ module Soren
 
         #: -> String
         def parse
-          return '' if no_body?
+          return '' if @code.no_body?
 
-          raw_body = if @headers.chunked?
-                       parse_chunked_body
-                     else
-                       content_length = @headers.content_length
-                       if !content_length.nil?
-                         @reader.read_exactly(content_length)
-                       elsif @headers.keep_alive?
-                         raise Soren::Error::ProtocolError, 'cannot determine body length with keep-alive'
-                       else
-                         @reader.read_all
-                       end
-                     end
-
-          decode_content_encodings(raw_body)
+          decode_content_encodings(read_body)
         end
 
         private
 
-        #: -> bool
-        def no_body?
-          @code.no_body?
+        #: -> String
+        def read_body
+          return parse_chunked_body if @headers.chunked?
+
+          content_length = @headers.content_length
+          content_length ? @reader.read_exactly(content_length) : @reader.read_all
         end
 
-        #: (String) -> String
+        #: (String body) -> String
         def decode_content_encodings(body)
           decoded_body = body
 
@@ -67,13 +57,7 @@ module Soren
           body = +''
 
           loop do
-            chunk_size_line = @reader.read_line_with_terminator("\r\n")
-            break if chunk_size_line.nil?
-
-            chunk_size_str = chunk_size_line.strip.split(';', 2).first
-            break if chunk_size_str.nil?
-
-            chunk_size = chunk_size_str.to_i(16)
+            chunk_size = read_chunk_size
             break if chunk_size.zero?
 
             body << @reader.read_exactly(chunk_size)
@@ -85,11 +69,22 @@ module Soren
           body
         end
 
+        #: -> Integer
+        def read_chunk_size
+          line = @reader.read_line_with_terminator("\r\n")
+          raise Soren::Error::ReadError, 'unexpected EOF while reading' if line.nil?
+
+          chunk_size = line[/\A\h+(?=\s*(;|\r\n))/]
+          raise Soren::Error::ParseError, 'invalid chunk size' if chunk_size.nil?
+
+          chunk_size.to_i(16)
+        end
+
         #: -> void
         def consume_chunked_trailers
           loop do
             line = @reader.read_line_with_terminator("\r\n")
-            break if line.blank?
+            break if line.nil? || line.strip.empty?
           end
         end
       end
